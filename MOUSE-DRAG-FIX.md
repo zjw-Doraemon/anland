@@ -29,3 +29,12 @@ Use the original signing identity for an in-place upgrade; do not uninstall the
 existing consumer or replace a live window without user authorization. Physical
 verification must repeat held-left-button dragging and release/recovery after the
 fixed consumer has been installed and loaded. The source change is not a live fix.
+
+## Follow-up: consistent hover and drag sensitivity
+
+The user confirmed the first APK fixes the held-button freeze, but reported
+unequal hover/drag speeds. Hover had still forwarded only the current raw relative
+sample without output scaling, while drag summed batched samples and scaled them.
+Both ordinary event paths now call handleMouseEvent, sharing batch handling,
+coordinate fallback, scaling, and button-state synchronization. Physical sensitivity
+comparison is pending installation of this follow-up APK.

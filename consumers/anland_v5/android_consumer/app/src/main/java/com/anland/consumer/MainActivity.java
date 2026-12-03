@@ -2246,29 +2246,10 @@ public class MainActivity extends Activity
             }
             if (action == MotionEvent.ACTION_HOVER_EXIT)
                 ordinaryMouseMotion.reset();
-            if (action == MotionEvent.ACTION_HOVER_MOVE) {
-                ordinaryMouseMotion.remember(event.getDeviceId(), event.getX(), event.getY());
-                float nativeX, nativeY;
-                if (autoStretch) {
-                    float scaleX = (customScreenWidth > 0 && viewWidth > 0) ? 
-                            (float)customScreenWidth / viewWidth : 1.0f;
-                    float scaleY = (customScreenHeight > 0 && viewHeight > 0) ? 
-                            (float)customScreenHeight / viewHeight : 1.0f;
-                    nativeX = event.getX() * scaleX;
-                    nativeY = event.getY() * scaleY;
-                } else {
-                    nativeX = (event.getX() - surfaceOffsetX) / surfaceScale;
-                    nativeY = (event.getY() - surfaceOffsetY) / surfaceScale;
-                }
-        
-                pointerX = event.getX();
-                pointerY = event.getY();
-                ensurePointerPosition();
-                mNative.sendMouseMotion(nativeX, nativeY,
-                                      event.getAxisValue(MotionEvent.AXIS_RELATIVE_X),
-                                      event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y));
-                return true;
-            }
+            // Hover and held-button motion must consume the same batched deltas
+            // and apply the same output scaling, or dragging changes sensitivity.
+            if (action == MotionEvent.ACTION_HOVER_MOVE)
+                return handleMouseEvent(event);
             if (action == MotionEvent.ACTION_SCROLL) {
                 float vScroll = event.getAxisValue(MotionEvent.AXIS_VSCROLL);
                 float hScroll = event.getAxisValue(MotionEvent.AXIS_HSCROLL);
