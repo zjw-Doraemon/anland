@@ -5,6 +5,8 @@ plugins {
 allprojects {
     repositories {
         google()
+        // Maven Central's Google mirror avoids shared CI runner rate limits.
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
         mavenCentral()
     }
 }
