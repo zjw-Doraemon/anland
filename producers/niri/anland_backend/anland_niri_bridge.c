@@ -181,6 +181,8 @@ int anland_niri_poll_input(anland_niri_bridge *b, anland_niri_input *out)
     case ANLAND_DEVICE_IN_TOUCH:
         out->action = ev.touch.action; out->x = ev.touch.x;
         out->y = ev.touch.y; out->pointer_id = ev.touch.pointer_id; break;
+    case ANLAND_DEVICE_IN_PTR_PRESENTATION:
+    case ANLAND_DEVICE_IN_PTR_ABSOLUTE:
     case ANLAND_DEVICE_IN_PTR_MOTION:
         out->x = ev.pointer_motion.x; out->y = ev.pointer_motion.y;
         out->dx = ev.pointer_motion.dx; out->dy = ev.pointer_motion.dy; break;

@@ -1391,6 +1391,32 @@ Java_com_anland_consumer_Native_nativeSendMouseMotion(
 }
 
 JNIEXPORT void JNICALL
+Java_com_anland_consumer_Native_nativeSetAndroidPointer(
+    JNIEnv *env, jclass clazz, jlong handle, jboolean visible)
+{
+    struct consumer_state *s = STATE(handle);
+    if (!s) return;
+    struct InputEvent ev = {
+        .type = INPUT_TYPE_POINTER_PRESENTATION,
+        .pointer_motion = { .x = visible ? 1.0f : 0.0f },
+    };
+    send_input_event(s, &ev);
+}
+
+JNIEXPORT void JNICALL
+Java_com_anland_consumer_Native_nativeSendAbsoluteMouseMotion(
+    JNIEnv *env, jclass clazz, jlong handle, jfloat x, jfloat y)
+{
+    struct consumer_state *s = STATE(handle);
+    if (!s) return;
+    struct InputEvent ev = {
+        .type = INPUT_TYPE_POINTER_ABSOLUTE,
+        .pointer_motion = { .x = x, .y = y, .dx = 0, .dy = 0 },
+    };
+    send_input_event(s, &ev);
+}
+
+JNIEXPORT void JNICALL
 Java_com_anland_consumer_Native_nativeSendMouseButton(
     JNIEnv *env, jclass clazz, jlong handle, jint button, jboolean pressed)
 {

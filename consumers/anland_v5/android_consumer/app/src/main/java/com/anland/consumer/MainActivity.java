@@ -577,6 +577,7 @@ public class MainActivity extends Activity
             @Override
             public void dispatchPointerCaptureChanged(boolean hasCapture) {
                 super.dispatchPointerCaptureChanged(hasCapture);
+                syncAndroidPointerIcon();
                 if (!hasCapture) {
                     releaseAllMouseButtons();
                     resetCapturedTouchpadGesture();
@@ -771,7 +772,7 @@ public class MainActivity extends Activity
     }
 
     private void setupCursorHiding() {
-        surfaceView.setPointerIcon(PointerIcon.getSystemIcon(this, PointerIcon.TYPE_NULL));
+        surfaceView.setPointerIcon(PointerIcon.getSystemIcon(this, PointerIcon.TYPE_DEFAULT));
     }
 
     /**
@@ -917,7 +918,17 @@ public class MainActivity extends Activity
     }
 
     /** Keep the window's pointer-capture state in sync with the saved setting. */
+    private void syncAndroidPointerIcon() {
+        if (surfaceView == null) return;
+        int icon = immersiveActive || (mRoot != null && mRoot.hasPointerCapture())
+                ? PointerIcon.TYPE_NULL : PointerIcon.TYPE_DEFAULT;
+        surfaceView.setPointerIcon(PointerIcon.getSystemIcon(this, icon));
+        if (mNative != null)
+            mNative.setAndroidPointer(icon != PointerIcon.TYPE_NULL);
+    }
+
     private void syncPointerCapture() {
+        syncAndroidPointerIcon();
         if (mRoot == null)
             return;
 
@@ -2172,6 +2183,7 @@ public class MainActivity extends Activity
     @Override
     public void onImmersiveChanged(boolean active) {
         immersiveActive = active;
+        syncAndroidPointerIcon();
         // This is the one place both sources report a session starting or
         // ending, so it is where Gold is told to switch profiles and back.
         if (immersive != null)
@@ -2595,7 +2607,10 @@ public class MainActivity extends Activity
             pointerY = event.getY();
             ensurePointerPosition();
         }
-        mNative.sendMouseMotion(nativeX, nativeY, dx, dy);
+        if (!immersiveActive && (mRoot == null || !mRoot.hasPointerCapture()))
+            mNative.sendAbsoluteMouseMotion(nativeX, nativeY);
+        else
+            mNative.sendMouseMotion(nativeX, nativeY, dx, dy);
 
         updateMouseButtonStateFromEvent(event);
         return true;
