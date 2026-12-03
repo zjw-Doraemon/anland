@@ -188,6 +188,8 @@ public class MainActivity extends Activity
     // fallback; the producer resends the current value on reconnect.
     private volatile boolean captureMouseForced = false;
     private static final int CONSUMER_VAR_CAPTURE_MOUSE = 1;
+    private static final int CONSUMER_VAR_ANDROID_POINTER_PROTOCOL = 0x1001;
+    private boolean androidPointerSupported = false;
     // Tracks the Back key whose DOWN released pointer capture, so only its matching
     // UP is swallowed. Device/downTime matching prevents a stale missing UP from
     // consuming a later, unrelated Back press.
@@ -772,7 +774,7 @@ public class MainActivity extends Activity
     }
 
     private void setupCursorHiding() {
-        surfaceView.setPointerIcon(PointerIcon.getSystemIcon(this, PointerIcon.TYPE_DEFAULT));
+        syncAndroidPointerIcon();
     }
 
     /**
@@ -909,7 +911,10 @@ public class MainActivity extends Activity
      *  as a Wayland client holds a pointer lock; 0 releases it back to the setting. */
     public void nativeSetConsumerVar(int var, int value) {
         runOnUiThread(() -> {
-            if (var == CONSUMER_VAR_CAPTURE_MOUSE) {
+            if (var == CONSUMER_VAR_ANDROID_POINTER_PROTOCOL) {
+                androidPointerSupported = value == 1;
+                syncAndroidPointerIcon();
+            } else if (var == CONSUMER_VAR_CAPTURE_MOUSE) {
                 captureMouseForced = (value != 0);
                 if (mRoot != null)
                     mRoot.post(this::syncPointerCapture);
@@ -920,10 +925,10 @@ public class MainActivity extends Activity
     /** Keep the window's pointer-capture state in sync with the saved setting. */
     private void syncAndroidPointerIcon() {
         if (surfaceView == null) return;
-        int icon = immersiveActive || (mRoot != null && mRoot.hasPointerCapture())
+        int icon = !androidPointerSupported || immersiveActive || (mRoot != null && mRoot.hasPointerCapture())
                 ? PointerIcon.TYPE_NULL : PointerIcon.TYPE_DEFAULT;
         surfaceView.setPointerIcon(PointerIcon.getSystemIcon(this, icon));
-        if (mNative != null)
+        if (mNative != null && androidPointerSupported)
             mNative.setAndroidPointer(icon != PointerIcon.TYPE_NULL);
     }
 
@@ -2607,7 +2612,8 @@ public class MainActivity extends Activity
             pointerY = event.getY();
             ensurePointerPosition();
         }
-        if (!immersiveActive && (mRoot == null || !mRoot.hasPointerCapture()))
+        if (androidPointerSupported && !immersiveActive
+                && (mRoot == null || !mRoot.hasPointerCapture()))
             mNative.sendAbsoluteMouseMotion(nativeX, nativeY);
         else
             mNative.sendMouseMotion(nativeX, nativeY, dx, dy);
