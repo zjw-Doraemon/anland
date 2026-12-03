@@ -120,6 +120,7 @@ public class MainActivity extends Activity
     private static final String KEY_NOTIFICATION_ENABLED = "settings_notification";
     private static final String KEY_AUTO_STRETCH = "auto_stretch";
     private boolean autoStretch = true;
+    private final MouseMotionTracker ordinaryMouseMotion = new MouseMotionTracker();
     private float surfaceOffsetX = 0f;
     private float surfaceOffsetY = 0f;
     private float surfaceScale = 1f;
@@ -1623,6 +1624,7 @@ public class MainActivity extends Activity
     @Override
     protected void onPause() {
         super.onPause();
+        ordinaryMouseMotion.reset();
         mResumed = false;
         // Socket-missing bounce: no pipeline exists, so skip teardown (mNative is
         // null) and don't let the jump to Settings trigger any of it.
@@ -2242,7 +2244,10 @@ public class MainActivity extends Activity
                     && !mRoot.hasPointerCapture()) {
                 requestPointerCaptureAfterClick();
             }
+            if (action == MotionEvent.ACTION_HOVER_EXIT)
+                ordinaryMouseMotion.reset();
             if (action == MotionEvent.ACTION_HOVER_MOVE) {
+                ordinaryMouseMotion.remember(event.getDeviceId(), event.getX(), event.getY());
                 float nativeX, nativeY;
                 if (autoStretch) {
                     float scaleX = (customScreenWidth > 0 && viewWidth > 0) ? 
@@ -2570,9 +2575,24 @@ public class MainActivity extends Activity
     }
 
     private boolean handleMouseEvent(MotionEvent event) {
-        float dx = 0f;
-        float dy = 0f;
-        
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_CANCEL)
+            ordinaryMouseMotion.reset();
+
+        // Drag MOVE events may have no history. Use the real relative axes,
+        // including every batched sample, rather than subtracting the last
+        // historical absolute coordinate (which also stops at Android's edges).
+        float relativeX = event.getAxisValue(MotionEvent.AXIS_RELATIVE_X);
+        float relativeY = event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y);
+        for (int i = 0; i < event.getHistorySize(); i++) {
+            relativeX += event.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_X, i);
+            relativeY += event.getHistoricalAxisValue(MotionEvent.AXIS_RELATIVE_Y, i);
+        }
+        MouseMotionTracker.Delta delta = ordinaryMouseMotion.update(
+                event.getDeviceId(), event.getX(), event.getY(), relativeX, relativeY);
+        float dx = delta.x;
+        float dy = delta.y;
+
         float nativeX, nativeY;
         if (autoStretch) {
             float scaleX = (customScreenWidth > 0 && viewWidth > 0) ? 
@@ -2581,19 +2601,13 @@ public class MainActivity extends Activity
                        (float)customScreenHeight / viewHeight : 1.0f;
             nativeX = event.getX() * scaleX;
             nativeY = event.getY() * scaleY;
-            if (event.getHistorySize() > 0) {
-                int last = event.getHistorySize() - 1;
-                dx = (event.getX() - event.getHistoricalX(0, last))*scaleX;
-                dy = (event.getY() - event.getHistoricalY(0, last))*scaleY;
-            }
+            dx *= scaleX;
+            dy *= scaleY;
         } else {
             nativeX = (event.getX() - surfaceOffsetX) / surfaceScale;
             nativeY = (event.getY() - surfaceOffsetY) / surfaceScale;
-            if (event.getHistorySize() > 0) {
-                int last = event.getHistorySize() - 1;
-                dx = (event.getX() - event.getHistoricalX(0, last)) / surfaceScale;
-                dy = (event.getY() - event.getHistoricalY(0, last)) / surfaceScale;
-            }
+            dx /= surfaceScale;
+            dy /= surfaceScale;
         }
         if (Float.isFinite(event.getX()) && Float.isFinite(event.getY())) {
             pointerX = event.getX();

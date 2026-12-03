@@ -1,0 +1,31 @@
+# Anland mouse drag motion fix (2026-12-03)
+
+Base: installed consumer revision 36722171707eb53025e4ccc10b2f90e3dc875792.
+Backported from local source fix 64e3317; no newer consumer functionality included.
+Installed Android consumer reports 5.23-3672217; matching revision 3672217
+contains the same affected handleMouseEvent logic.
+
+During user reproduction, evdev continued reporting REL_X/REL_Y while BTN_MOUSE
+was held (2119, 1478, and 2317 axis events in three drag intervals). This excludes
+loss of hardware reports for those intervals; it does not identify every downstream
+failure. The code defect is that drag motion defaults to zero unless the event has
+historical absolute samples. Niri consumes relative dx/dy, so those zero reports
+cannot move its pointer. Absolute coordinates can also clamp at Android boundaries.
+
+The fix reads current and batched AXIS_RELATIVE_X/Y values, maps them into native
+output coordinates, and falls back to inter-event positions for absolute-only
+sources. A new drag, device switch, hover exit, or pause avoids reusing stale
+coordinates. Ordinary hover and captured/immersive input routing are preserved.
+
+Validation: diff whitespace check and source review only. Regression JUnit tests
+are included for unbatched absolute motion, relative motion at clamped edges,
+relative-axis priority, invalid coordinates, resets, and device switches.
+Per user preference, no compilation or test execution was performed. No APK was
+built or installed and no application or desktop session was restarted.
+
+Build/test from consumers/anland_v5/android_consumer using the project's Android
+SDK/JDK setup: ./gradlew :app:testDebugUnitTest :app:assembleDebug
+Use the original signing identity for an in-place upgrade; do not uninstall the
+existing consumer or replace a live window without user authorization. Physical
+verification must repeat held-left-button dragging and release/recovery after the
+fixed consumer has been installed and loaded. The source change is not a live fix.
