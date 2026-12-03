@@ -38,3 +38,19 @@ sample without output scaling, while drag summed batched samples and scaled them
 Both ordinary event paths now call handleMouseEvent, sharing batch handling,
 coordinate fallback, scaling, and button-state synchronization. Physical sensitivity
 comparison is pending installation of this follow-up APK.
+
+## 2026-12-03: ordinary-pointer wheel compatibility
+
+Reported: ordinary Android pointer scroll works in the terminal but not VS Code;
+user reports captured mode works. VS Code is currently launched with X11.
+The JNI scroll sender always set discrete=0, while Niri advertises Wheel and
+forwards discrete*120, yielding zero wheel ticks. This is a source-level defect;
+no event trace has yet proven that it alone explains the captured-mode contrast.
+
+The sender now retains the smooth distance and accumulates ten distance units
+per discrete tick, independently for each axis. Fractional scrolls retain their
+remainder; malformed axis/nonfinite input is rejected. This changes only the
+consumer APK, without changing Niri or cursor visibility/position routing.
+Added host regression cases for directions, multiple/fractional steps, independent
+axes and invalid values. Source whitespace checks passed; tests/build/install and
+physical ordinary/captured-mode regressions have NOT been performed.

@@ -21,6 +21,7 @@
 #include "camera_service.h"
 #include "display_consumer.h"
 #include "native_audio.h"
+#include "wheel_steps.h"
 #include "protocol.h"
 #include "socket_utils.h"
 #include "tracy_zones.h"
@@ -59,6 +60,8 @@ struct consumer_state {
     int dmabuf_fds[MAX_COLLECT_BUFS];
     struct buf_info dmabuf_infos[MAX_COLLECT_BUFS];
     ANativeWindowBuffer *buf_anb[MAX_COLLECT_BUFS];
+
+    double wheel_remainder[2];
 
     int screen_w;
     int screen_h;
@@ -1437,9 +1440,14 @@ Java_com_anland_consumer_Native_nativeSendMouseScroll(
     struct consumer_state *s = STATE(handle);
     if (!s || !s->ctx)
         return;
+    if (axis < 0 || axis > 1 || !isfinite(value))
+        return;
+    /* Android wheel detents are scaled by 10 in Java. Preserve the smooth
+     * distance and accumulate fractional steps for XWayland's wheel events. */
+    int discrete = anland_wheel_steps(&s->wheel_remainder[axis], value);
     struct InputEvent ev = {
         .type = INPUT_TYPE_POINTER_AXIS,
-        .pointer_axis = { .axis = axis, .value = value, .discrete = 0 },
+        .pointer_axis = { .axis = axis, .value = value, .discrete = discrete },
     };
     push_input_event(s->ctx, &ev);
 }

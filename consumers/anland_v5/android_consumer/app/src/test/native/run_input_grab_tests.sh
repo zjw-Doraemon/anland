@@ -12,3 +12,6 @@ trap 'rm -rf -- "$test_build_dir"' EXIT HUP INT TERM
     "$test_dir/../../../../../common/socket_utils.c" \
     -o "$test_build_dir/input_grab_test"
 "$test_build_dir/input_grab_test"
+
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror "$test_dir/wheel_steps_test.c" -o "$test_build_dir/wheel_steps_test"
+"$test_build_dir/wheel_steps_test"
